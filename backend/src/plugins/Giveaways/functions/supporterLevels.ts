@@ -22,3 +22,13 @@ export async function getSupporterLevels(userId: string): Promise<number[] | nul
     return null;
   }
 }
+
+export async function syncGiveawaySupporter(userId: string, hasRole: boolean): Promise<void> {
+  const res = await fetch("https://api.jailbreakchangelogs.com/v2/supporter/giveaway", {
+    method: "POST",
+    headers: { Authorization: env.BOT_SERVICE_TOKEN ?? "", "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: userId, has_role: hasRole }),
+    signal: AbortSignal.timeout(10000),
+  });
+  if (!res.ok && res.status !== 404) throw new Error(`JBCL giveaway supporter API error ${res.status}`);
+}

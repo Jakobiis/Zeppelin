@@ -11,9 +11,11 @@ import { GiveawayListCmd } from "./commands/GiveawayListCmd.js";
 import { GiveawayRerollCmd } from "./commands/GiveawayRerollCmd.js";
 import { GiveawayStartCmd } from "./commands/GiveawayStartCmd.js";
 import { GiveawayUnbanCmd } from "./commands/GiveawayUnbanCmd.js";
+import { onContributorRoleChange } from "./events/contributorSupporterSync.js";
 import { onGiveawayButtonInteraction } from "./events/giveawayButtonInteraction.js";
 import { processExpiredClaims } from "./functions/claimGiveaway.js";
 import { finalizeGiveaway } from "./functions/finalizeGiveaway.js";
+import { syncGiveawaySupporter } from "./functions/supporterLevels.js";
 import { GiveawaysPluginType, zGiveawaysConfig } from "./types.js";
 
 /**
@@ -45,7 +47,7 @@ export const GiveawaysPlugin = guildPlugin<GiveawaysPluginType>()({
     GiveawayUnbanCmd,
   ],
 
-  events: [onGiveawayButtonInteraction],
+  events: [onGiveawayButtonInteraction, onContributorRoleChange],
 
   beforeLoad(pluginData) {
     pluginData.state.giveaways = GuildGiveaways.getGuildInstance(pluginData.guild.id);
@@ -72,6 +74,19 @@ export const GiveawaysPlugin = guildPlugin<GiveawaysPluginType>()({
         });
       }),
     ];
+
+    const contributorRole = pluginData.config.get().contributor_role_id;
+    if (contributorRole) {
+      void (async () => {
+        await guild.members.fetch();
+        for (const member of guild.roles.cache.get(contributorRole)?.members.values() ?? []) {
+          await syncGiveawaySupporter(member.id, true).catch((err) => {
+            // eslint-disable-next-line no-console
+            console.error(`[GIVEAWAYS] Supporter backfill failed for ${member.id}:`, err);
+          });
+        }
+      })().catch(() => null);
+    }
   },
 
   beforeUnload(pluginData) {
